@@ -30,7 +30,7 @@ def main():
     # 3. Chargement des images via ImageDataLoaders.from_folder
     # Indice : dossiers train='train', valid='valid', item_tfms=Resize(64), bs=32, num_workers=0
     # TODO: À toi de jouer
-    dls = ImageDataLoaders.from_folder(path, train="train", valid="valid", item_tfms=Resize(64), bs=32, num_workers=0)
+    dls = ImageDataLoaders.from_folder(path, train="train", valid="valid", item_tfms=Resize(64), bs=64, num_workers=8)
 
     # 4. Inspection d'un batch PyTorch sous le capot
     # TODO: À toi de jouer — récupère xb, yb avec dls.one_batch()
@@ -57,7 +57,7 @@ def main():
     # 7. Prédiction sur une image du dossier valid
     sample_img = get_image_files(path / "valid")[0]
     # TODO: À toi de jouer — appelle learn.predict(sample_img)
-    pred_class, pred_idx, probs = learn.predict(sample_img)
+    pred_class, _, probs = learn.predict(sample_img)
     print(f"Image : {sample_img.name} -> Prédit : {pred_class} (probs={probs.tolist()})")
 
     # --- Vérifications automatiques ---
