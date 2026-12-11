@@ -45,42 +45,50 @@ def prepare_dirty_dataset(src_path: Path, work_dir: Path) -> None:
 
 def main():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    src_path = untar_data(URLs.MNIST_SAMPLE, dest=DATA_DIR)
+    src_path = untar_data(URLs.MNIST_SAMPLE, data=DATA_DIR)
     work_dir = DATA_DIR / "lesson1_dirty_digits"
     prepare_dirty_dataset(src_path, work_dir)
 
     # 1. Lister toutes les images dans work_dir avec get_image_files
     # TODO: À toi de jouer
-    all_files = None
+    all_files = get_image_files(work_dir)
     print(f"Nombre total de fichiers trouvés avant nettoyage : {len(all_files)}")
 
     # 2. Détecter les images corrompues avec verify_images puis les supprimer du disque
     # Indice : failed = verify_images(all_files) puis failed.map(Path.unlink)
     # TODO: À toi de jouer
-    failed = None
+    failed = verify_images(all_files)
+    failed.map(Path.unlink)
     print(f"Fichiers corrompus détectés et supprimés : {len(failed)}")
 
     # Vérification qu'il ne reste plus d'image corrompue
     remaining_failed = verify_images(get_image_files(work_dir))
-
+    print("Fichiers corrompu restant", len(remaining_failed))
     # 3. Charger les DataLoaders sur le dossier nettoyé
-    # Indice : item_tfms=Resize(64), bs=16, num_workers=0
+                                                # Indice : item_tfms=Resize(64), bs=16, num_workers=0
+
     # TODO: À toi de jouer
-    dls = None
+    dls = ImageDataLoaders.from_folder(
+        work_dir,
+        item_tfms=Resize(64),
+        bs=16,
+        num_workers=4
+    )
 
     # 4. Créer le Learner (resnet18, metrics=accuracy) et entraîner 2 époques (fit_one_cycle)
     # TODO: À toi de jouer
-    learn = None
+    learn = vision_learner(dls, resnet18, metrics=accuracy)
+    learn.fit_one_cycle(2, 1e-3)
 
     # 5. Construire l'objet ClassificationInterpretation
     # TODO: À toi de jouer
-    interp = None
+    interp = ClassificationInterpretation.from_learner(learn, ds_idx=1, dl=None, act=None)
 
     # 6. Extraire la matrice de confusion, les paires les plus confondues et le top 5 des pertes
     # TODO: À toi de jouer
-    cm = None
-    confused = None
-    top_losses, top_idxs = None, None
+    cm = interp.confusion_matrix()
+    confused = interp.most_confused(min_val=1)
+    top_losses, top_idxs = interp.top_losses(k=5)
     print("Matrice de confusion :\n", cm)
     print("Paires les plus confondues :", confused)
     print("Top 5 losses :", top_losses.tolist())
@@ -89,7 +97,9 @@ def main():
     interp.plot_confusion_matrix(figsize=(4, 4))
     plt.savefig(OUTPUT_PNG, bbox_inches="tight")
     plt.close()
-
+    pred_img = get_image_files(work_dir / "valid")[0]
+    pred_class, _, probs = learn.predict(pred_img)
+    print("class:", pred_class, "| Probbility:", probs, "| on image:", pred_img)
     # --- Vérifications automatiques ---
     assert len(failed) == 3, f"3 fichiers corrompus étaient attendus, détecté {len(failed)}"
     assert len(remaining_failed) == 0, "Il reste des fichiers corrompus après nettoyage !"
